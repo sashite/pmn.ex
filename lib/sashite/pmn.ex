@@ -108,9 +108,11 @@ defmodule Sashite.Pmn do
       iex> Sashite.Pmn.parse("A1-e4")
       {:error, :invalid_cell_token}
 
-  Note: for capture forms, `captured: nil` represents the short (non-canonical) form,
-  where the piece enters the hand unchanged. The canonical form (per §8.9 of the spec)
-  always includes an explicit `/<captured>` suffix. Both forms are accepted by the parser.
+  Note: for capture forms, `captured: nil` means no mutation occurred — the captured piece
+  enters the hand unchanged. This is the only valid representation in that case. If the
+  captured piece's Piece Identity changes, `captured` holds the post-mutation EPIN and
+  the `/<captured>` suffix is mandatory. The parser accepts both; semantic conformance
+  (suffix present iff mutation) depends on Position context and is enforced at a higher level.
   """
   @spec parse(String.t()) :: {:ok, map()} | {:error, atom()}
   defdelegate parse(string), to: Parser
@@ -177,9 +179,9 @@ defmodule Sashite.Pmn do
       iex> Sashite.Pmn.format(%{form: :move_quiet})
       {:error, :missing_field}
 
-  Note: for capture forms, passing `captured: nil` produces the short (non-canonical) form.
-  To produce canonical PMN, always supply the explicit EPIN of the piece as it enters
-  the hand (e.g., `captured: "n"`). The formatter cannot infer this value on its own.
+  Note: for capture forms, pass `captured: nil` when the captured piece is unchanged, and
+  `captured: "EPIN"` when it mutates. The formatter cannot infer this from the map alone —
+  the caller is responsible for supplying the correct value based on Position context.
   """
   @spec format(map()) :: {:ok, String.t()} | {:error, atom()}
   defdelegate format(move), to: Formatter
@@ -220,7 +222,7 @@ defmodule Sashite.Pmn do
       iex> Sashite.Pmn.valid?("e7-e8=Q")
       true
 
-      iex> Sashite.Pmn.valid?("b7+a8=Q/R")
+      iex> Sashite.Pmn.valid?("b7+a8=Q/r")
       true
 
       iex> Sashite.Pmn.valid?("")
@@ -238,45 +240,4 @@ defmodule Sashite.Pmn do
   end
 
   def valid?(_), do: false
-
-  # ── Canonicality ──────────────────────────────────────────────────────
-
-  @doc """
-  Returns `true` if the parsed move map is in canonical form.
-
-  Per §8.9 of the PMN spec, canonical form requires that capture forms
-  always include an explicit `/<captured>` suffix (i.e., `captured` must
-  be a non-nil string). Non-capture forms are always canonical.
-
-  This function operates on parsed maps (as returned by `parse/1`), not
-  on raw PMN strings.
-
-  ## Examples
-
-      iex> Sashite.Pmn.canonical?(%{form: :move_capture, source: "d1", destination: "f3", actor: nil, captured: "n"})
-      true
-
-      iex> Sashite.Pmn.canonical?(%{form: :move_capture, source: "d1", destination: "f3", actor: nil, captured: nil})
-      false
-
-      iex> Sashite.Pmn.canonical?(%{form: :move_quiet, source: "e2", destination: "e4", actor: nil})
-      true
-
-      iex> Sashite.Pmn.canonical?(%{form: :pass})
-      true
-
-  """
-  @capture_forms [:move_capture, :move_special, :static_capture, :drop_capture]
-
-  @spec canonical?(map()) :: boolean()
-  def canonical?(%{form: form, captured: captured})
-      when form in @capture_forms and is_binary(captured),
-      do: true
-
-  def canonical?(%{form: form})
-      when form in @capture_forms,
-      do: false
-
-  def canonical?(%{form: _}), do: true
-  def canonical?(_), do: false
 end

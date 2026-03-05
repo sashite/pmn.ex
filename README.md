@@ -24,7 +24,7 @@ PMN is a human-readable string format for representing Moves (ordered sequences 
 | Drop (capture) | `L.b4` | Capture at destination then drop actor | 2 |
 | In-place mutation | `e4=+P` | Mutate piece on a square | 1 |
 
-Optional transformation suffixes mutate pieces within a move: `=<piece>` transforms the actor, `/<piece>` transforms the captured piece.
+Transformation suffixes encode Mutations: `=<piece>` transforms the actor, `/<piece>` transforms the captured piece. Each suffix MUST be present if and only if the corresponding Mutation occurs — no-op suffixes are non-conforming and MUST be rejected.
 
 ### Implementation Constraints
 
@@ -42,7 +42,7 @@ These constraints enable bounded memory usage and safe parsing of untrusted inpu
 # In your mix.exs
 def deps do
   [
-    {:sashite_pmn, "~> 1.1"}
+    {:sashite_pmn, "~> 1.2"}
   ]
 end
 ```
@@ -79,22 +79,21 @@ move.source       # => "e7"
 move.destination  # => "e8"
 move.actor        # => "Q"
 
-# Capture — canonical form (/<captured> always explicit)
-{:ok, move} = Sashite.Pmn.parse("d1+f3/n")
-move.form         # => :move_capture
-move.source       # => "d1"
-move.destination  # => "f3"
-move.captured     # => "n"
-
-# Capture — short form (/<captured> omitted, non-canonical but valid)
-# Interpreted as: captured piece enters hand unchanged
+# Capture without mutation — no suffix (only valid form when captured piece is unchanged)
 {:ok, move} = Sashite.Pmn.parse("d1+f3")
 move.form         # => :move_capture
 move.source       # => "d1"
 move.destination  # => "f3"
 move.captured     # => nil
 
-# Capture with both transformations (canonical: captured piece changes side and state)
+# Capture with captured-piece mutation — suffix required
+{:ok, move} = Sashite.Pmn.parse("d1+f3/n")
+move.form         # => :move_capture
+move.source       # => "d1"
+move.destination  # => "f3"
+move.captured     # => "n"
+
+# Capture with both transformations (actor promotes, captured piece changes side R → r)
 {:ok, move} = Sashite.Pmn.parse("b7+a8=Q/r")
 move.actor     # => "Q"
 move.captured  # => "r"
@@ -159,9 +158,9 @@ Convert a structured map back into a PMN string.
 {:ok, "e7-e8=Q"} = Sashite.Pmn.format(%{form: :move_quiet, source: "e7",
   destination: "e8", actor: "Q"})
 
-# Capture with both transformations
-{:ok, "b7+a8=Q/R"} = Sashite.Pmn.format(%{form: :move_capture, source: "b7",
-  destination: "a8", actor: "Q", captured: "R"})
+# Capture with both transformations (actor promotes, captured piece changes side R → r)
+{:ok, "b7+a8=Q/r"} = Sashite.Pmn.format(%{form: :move_capture, source: "b7",
+  destination: "a8", actor: "Q", captured: "r"})
 
 # Special move
 {:ok, "e1~g1"} = Sashite.Pmn.format(%{form: :move_special, source: "e1",
@@ -208,7 +207,7 @@ Sashite.Pmn.valid?("e2-e4")     # => true
 Sashite.Pmn.valid?("...")        # => true
 Sashite.Pmn.valid?("P*e5")      # => true
 Sashite.Pmn.valid?("e7-e8=Q")   # => true
-Sashite.Pmn.valid?("b7+a8=Q/R") # => true
+Sashite.Pmn.valid?("b7+a8=Q/r") # => true
 Sashite.Pmn.valid?("")           # => false
 Sashite.Pmn.valid?("A1-e4")     # => false
 Sashite.Pmn.valid?(nil)          # => false
@@ -222,12 +221,12 @@ Parsing and formatting are inverse operations:
 # String → Map → String
 "e7-e8=Q" = "e7-e8=Q" |> Sashite.Pmn.parse!() |> Sashite.Pmn.format!()
 
-# Map → String → Map (canonical form: captured always explicit)
+# Map → String → Map (captured piece mutates: suffix present)
 move = %{form: :move_capture, source: "d1", destination: "f3",
          actor: nil, captured: "n"}
 ^move = move |> Sashite.Pmn.format!() |> Sashite.Pmn.parse!()
 
-# Short form (non-canonical) also round-trips correctly
+# Map → String → Map (captured piece unchanged: no suffix)
 move = %{form: :move_capture, source: "d1", destination: "f3",
          actor: nil, captured: nil}
 ^move = move |> Sashite.Pmn.format!() |> Sashite.Pmn.parse!()
@@ -282,21 +281,21 @@ Each form returns a map with a `:form` key and form-specific fields:
 # Move (capture)
 %{form: :move_capture, source: String.t(), destination: String.t(),
   actor: String.t() | nil, captured: String.t() | nil}
-# captured: String.t() — canonical form: EPIN of the piece as it enters the hand
-#                         (present whether or not the piece changes)
-# captured: nil         — short form (non-canonical): piece enters hand unchanged;
-#                         valid and accepted, but implementations should prefer
-#                         the canonical form
+# captured: String.t() — EPIN of the captured piece after mutation;
+#                         MUST be present if and only if the captured piece's
+#                         Piece Identity changes. A no-op suffix is non-conforming.
+# captured: nil         — captured piece is unchanged; this is the only valid
+#                         form when no mutation occurs.
 
 # Move (special)
 %{form: :move_special, source: String.t(), destination: String.t(),
   actor: String.t() | nil, captured: String.t() | nil}
-# captured follows the same canonical/short-form semantics as move_capture
+# captured follows the same mutation-conditioned semantics as move_capture
 
 # Static capture
 %{form: :static_capture, square: String.t(),
   captured: String.t() | nil}
-# captured follows the same canonical/short-form semantics as move_capture
+# captured follows the same mutation-conditioned semantics as move_capture
 
 # Drop (quiet)
 %{form: :drop_quiet, piece: String.t() | nil, destination: String.t(),
@@ -305,7 +304,7 @@ Each form returns a map with a `:form` key and form-specific fields:
 # Drop (capture)
 %{form: :drop_capture, piece: String.t() | nil, destination: String.t(),
   actor: String.t() | nil, captured: String.t() | nil}
-# captured follows the same canonical/short-form semantics as move_capture
+# captured follows the same mutation-conditioned semantics as move_capture
 
 # In-place mutation
 %{form: :in_place_mutation, square: String.t(), piece: String.t()}
