@@ -13,5 +13,6 @@ defmodule SashitePmn do
   defdelegate format(move), to: Sashite.Pmn
   defdelegate format!(move), to: Sashite.Pmn
   defdelegate valid?(string), to: Sashite.Pmn
+  defdelegate canonical?(move), to: Sashite.Pmn
   defdelegate max_string_length(), to: Sashite.Pmn
 end

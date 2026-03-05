@@ -88,6 +88,11 @@ defmodule Sashite.Pmn.Formatter do
   defp actor_suffix(%{actor: actor}) when is_binary(actor), do: ["=", actor]
   defp actor_suffix(_), do: []
 
+  # captured_suffix/1 — when captured is nil, no suffix is emitted, producing the
+  # short (non-canonical) form. Per §8.9 of the spec, canonical PMN always includes
+  # /<captured>. Callers responsible for producing canonical output must supply a
+  # non-nil captured value; this formatter has no access to the Position and cannot
+  # infer the captured piece's EPIN on its own.
   defp captured_suffix(%{captured: captured}) when is_binary(captured), do: ["/", captured]
   defp captured_suffix(_), do: []
 

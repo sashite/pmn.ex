@@ -63,38 +63,38 @@ defmodule Sashite.Pmn.ParseTest do
 
   describe "parse/1 move capture" do
     test "simple capture" do
-      assert {:ok, %{form: :move_capture, source: "d1", destination: "f3",
-                     actor: nil, captured: nil}} =
+      assert {:ok,
+              %{form: :move_capture, source: "d1", destination: "f3", actor: nil, captured: nil}} =
                Sashite.Pmn.parse("d1+f3")
     end
 
     test "with actor transformation only" do
-      assert {:ok, %{form: :move_capture, source: "e7", destination: "e8",
-                     actor: "Q", captured: nil}} =
+      assert {:ok,
+              %{form: :move_capture, source: "e7", destination: "e8", actor: "Q", captured: nil}} =
                Sashite.Pmn.parse("e7+e8=Q")
     end
 
     test "with captured transformation only" do
-      assert {:ok, %{form: :move_capture, source: "d4", destination: "e5",
-                     actor: nil, captured: "P"}} =
+      assert {:ok,
+              %{form: :move_capture, source: "d4", destination: "e5", actor: nil, captured: "P"}} =
                Sashite.Pmn.parse("d4+e5/P")
     end
 
     test "with both transformations" do
-      assert {:ok, %{form: :move_capture, source: "b7", destination: "a8",
-                     actor: "Q", captured: "R"}} =
+      assert {:ok,
+              %{form: :move_capture, source: "b7", destination: "a8", actor: "Q", captured: "R"}} =
                Sashite.Pmn.parse("b7+a8=Q/R")
     end
 
     test "with enhanced captured" do
-      assert {:ok, %{form: :move_capture, source: "d4", destination: "e5",
-                     actor: nil, captured: "+P"}} =
+      assert {:ok,
+              %{form: :move_capture, source: "d4", destination: "e5", actor: nil, captured: "+P"}} =
                Sashite.Pmn.parse("d4+e5/+P")
     end
 
     test "with derived captured" do
-      assert {:ok, %{form: :move_capture, source: "d4", destination: "e5",
-                     actor: nil, captured: "p'"}} =
+      assert {:ok,
+              %{form: :move_capture, source: "d4", destination: "e5", actor: nil, captured: "p'"}} =
                Sashite.Pmn.parse("d4+e5/p'")
     end
   end
@@ -105,26 +105,26 @@ defmodule Sashite.Pmn.ParseTest do
 
   describe "parse/1 move special" do
     test "castling-like" do
-      assert {:ok, %{form: :move_special, source: "e1", destination: "g1",
-                     actor: nil, captured: nil}} =
+      assert {:ok,
+              %{form: :move_special, source: "e1", destination: "g1", actor: nil, captured: nil}} =
                Sashite.Pmn.parse("e1~g1")
     end
 
     test "with actor transformation" do
-      assert {:ok, %{form: :move_special, source: "e1", destination: "g1",
-                     actor: "K", captured: nil}} =
+      assert {:ok,
+              %{form: :move_special, source: "e1", destination: "g1", actor: "K", captured: nil}} =
                Sashite.Pmn.parse("e1~g1=K")
     end
 
     test "en passant-like with captured transformation" do
-      assert {:ok, %{form: :move_special, source: "e5", destination: "f6",
-                     actor: nil, captured: "p"}} =
+      assert {:ok,
+              %{form: :move_special, source: "e5", destination: "f6", actor: nil, captured: "p"}} =
                Sashite.Pmn.parse("e5~f6/p")
     end
 
     test "with both transformations" do
-      assert {:ok, %{form: :move_special, source: "e5", destination: "f6",
-                     actor: "P", captured: "p"}} =
+      assert {:ok,
+              %{form: :move_special, source: "e5", destination: "f6", actor: "P", captured: "p"}} =
                Sashite.Pmn.parse("e5~f6=P/p")
     end
   end
@@ -212,32 +212,32 @@ defmodule Sashite.Pmn.ParseTest do
 
   describe "parse/1 drop capture" do
     test "drop with capture" do
-      assert {:ok, %{form: :drop_capture, piece: "L", destination: "b4",
-                     actor: nil, captured: nil}} =
+      assert {:ok,
+              %{form: :drop_capture, piece: "L", destination: "b4", actor: nil, captured: nil}} =
                Sashite.Pmn.parse("L.b4")
     end
 
     test "contextual drop with capture" do
-      assert {:ok, %{form: :drop_capture, piece: nil, destination: "b4",
-                     actor: nil, captured: nil}} =
+      assert {:ok,
+              %{form: :drop_capture, piece: nil, destination: "b4", actor: nil, captured: nil}} =
                Sashite.Pmn.parse(".b4")
     end
 
     test "with actor transformation" do
-      assert {:ok, %{form: :drop_capture, piece: "L", destination: "b4",
-                     actor: "+L", captured: nil}} =
+      assert {:ok,
+              %{form: :drop_capture, piece: "L", destination: "b4", actor: "+L", captured: nil}} =
                Sashite.Pmn.parse("L.b4=+L")
     end
 
     test "with captured transformation" do
-      assert {:ok, %{form: :drop_capture, piece: "L", destination: "b4",
-                     actor: nil, captured: "p"}} =
+      assert {:ok,
+              %{form: :drop_capture, piece: "L", destination: "b4", actor: nil, captured: "p"}} =
                Sashite.Pmn.parse("L.b4/p")
     end
 
     test "with both transformations" do
-      assert {:ok, %{form: :drop_capture, piece: "L", destination: "b4",
-                     actor: "+L", captured: "p"}} =
+      assert {:ok,
+              %{form: :drop_capture, piece: "L", destination: "b4", actor: "+L", captured: "p"}} =
                Sashite.Pmn.parse("L.b4=+L/p")
     end
   end
