@@ -416,6 +416,26 @@ defmodule Sashite.Pmn.ParseTest do
   # parse!/1 — bang variant
   # ===========================================================================
 
+  describe "parse/1 no-op transformation errors" do
+    test "drop that transforms the named piece into itself" do
+      assert Sashite.Pmn.parse("P*e5=P") == {:error, :no_op_transformation}
+      assert Sashite.Pmn.parse("+P^'*e5=+P^'") == {:error, :no_op_transformation}
+      assert Sashite.Pmn.parse("L.b4=L") == {:error, :no_op_transformation}
+      assert Sashite.Pmn.parse("L.b4=L/p") == {:error, :no_op_transformation}
+    end
+
+    test "transformations that cannot be checked without a Position" do
+      assert {:ok, _} = Sashite.Pmn.parse("*e5=P")
+      assert {:ok, _} = Sashite.Pmn.parse("e7-e8=P")
+      assert {:ok, _} = Sashite.Pmn.parse("e4=P")
+    end
+
+    test "valid?/1 agrees" do
+      refute Sashite.Pmn.valid?("P*e5=P")
+      assert Sashite.Pmn.valid?("P*e5=+P")
+    end
+  end
+
   describe "parse!/1 bang variant" do
     test "returns map on valid input" do
       assert %{form: :move_quiet} = Sashite.Pmn.parse!("e2-e4")

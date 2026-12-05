@@ -20,7 +20,8 @@ defmodule Sashite.Pmn do
   This implementation is designed for untrusted input:
 
   - Input length is validated first (DoS protection)
-  - Sub-tokens are validated by CELL and EPIN libraries
+  - Sub-tokens are validated by CELL and EPIN libraries, when parsing and
+    when formatting
   - No regex engine (no ReDoS vector)
   - All error atoms are compile-time literals
 
@@ -108,6 +109,14 @@ defmodule Sashite.Pmn do
       iex> Sashite.Pmn.parse("A1-e4")
       {:error, :invalid_cell_token}
 
+      iex> Sashite.Pmn.parse("P*e5=P")
+      {:error, :no_op_transformation}
+
+  A drop that names its piece and transforms it into that same piece carries a
+  no-op transformation suffix, which the specification requires to be rejected.
+  Other no-op suffixes can only be detected against the Position the Move is
+  applied to.
+
   Note: for capture forms, `captured: nil` means no mutation occurred — the captured piece
   enters the hand unchanged. This is the only valid representation in that case. If the
   captured piece's Piece Identity changes, `captured` holds the post-mutation EPIN and
@@ -178,6 +187,16 @@ defmodule Sashite.Pmn do
 
       iex> Sashite.Pmn.format(%{form: :move_quiet})
       {:error, :missing_field}
+
+      iex> Sashite.Pmn.format(%{form: :move_quiet, source: "e2", destination: "E4", actor: nil})
+      {:error, :invalid_cell_token}
+
+      iex> Sashite.Pmn.format(%{form: :drop_quiet, piece: "P", destination: "e5", actor: "P"})
+      {:error, :no_op_transformation}
+
+  Every square is checked as a CELL coordinate and every piece as an EPIN
+  identifier, so a successful result always parses back to the same map.
+  Optional components may be `nil` or left out.
 
   Note: for capture forms, pass `captured: nil` when the captured piece is unchanged, and
   `captured: "EPIN"` when it mutates. The formatter cannot infer this from the map alone —

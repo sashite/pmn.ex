@@ -24,7 +24,7 @@ PMN is a human-readable string format for representing Moves (ordered sequences 
 | Drop (capture) | `L.b4` | Capture at destination then drop actor | 2 |
 | In-place mutation | `e4=+P` | Mutate piece on a square | 1 |
 
-Transformation suffixes encode Mutations: `=<piece>` transforms the actor, `/<piece>` transforms the captured piece. Each suffix MUST be present if and only if the corresponding Mutation occurs — no-op suffixes are non-conforming and MUST be rejected.
+Transformation suffixes encode Mutations: `=<piece>` transforms the actor, `/<piece>` transforms the captured piece. Each suffix MUST be present if and only if the corresponding Mutation occurs — no-op suffixes are non-conforming and MUST be rejected. This library rejects the no-op suffixes that can be detected from the string alone (a drop that transforms its named piece into that same piece); the others depend on the Position the Move is applied to and are left to the rule engine.
 
 ### Implementation Constraints
 
@@ -42,7 +42,7 @@ These constraints enable bounded memory usage and safe parsing of untrusted inpu
 # In your mix.exs
 def deps do
   [
-    {:sashite_pmn, "~> 1.2"}
+    {:sashite_pmn, "~> 1.3"}
   ]
 end
 ```
@@ -51,7 +51,7 @@ end
 
 ```elixir
 {:sashite_cell, "~> 3.0"}  # Coordinate Encoding for Layered Locations
-{:sashite_epin, "~> 1.2"}  # Extended Piece Identifier Notation
+{:sashite_epin, "~> 2.0"}  # Extended Piece Identifier Notation
 ```
 
 ## Usage
@@ -140,6 +140,9 @@ move = Sashite.Pmn.parse!("e2-e4")
 {:error, :empty_input} = Sashite.Pmn.parse("")
 {:error, :invalid_cell_token} = Sashite.Pmn.parse("A1-e4")
 {:error, :invalid_epin_token} = Sashite.Pmn.parse("e4=invalid")
+
+# A drop that transforms the named piece into itself is a no-op
+{:error, :no_op_transformation} = Sashite.Pmn.parse("P*e5=P")
 ```
 
 ### Formatting (Map → String)
@@ -197,6 +200,12 @@ Convert a structured map back into a PMN string.
 # Invalid input returns error tuple
 {:error, :invalid_form} = Sashite.Pmn.format(%{form: :unknown})
 {:error, :missing_field} = Sashite.Pmn.format(%{form: :move_quiet})
+
+# Components are validated, so the result always parses back
+{:error, :invalid_cell_token} = Sashite.Pmn.format(%{form: :move_quiet,
+  source: "e2", destination: "E4"})
+{:error, :no_op_transformation} = Sashite.Pmn.format(%{form: :drop_quiet,
+  piece: "P", destination: "e5", actor: "P"})
 ```
 
 ### Validation
@@ -324,6 +333,7 @@ Parsing errors are returned as atoms in `{:error, reason}` tuples:
 | `:invalid_cell_token` | A square component is not a valid CELL coordinate |
 | `:invalid_epin_token` | A piece component is not a valid EPIN identifier |
 | `:unrecognized_form` | String does not match any PMN operator pattern |
+| `:no_op_transformation` | A drop transforms its named piece into that same piece |
 
 Formatting errors:
 
@@ -333,6 +343,9 @@ Formatting errors:
 | `:invalid_form` | `:form` key missing or not a recognized form atom |
 | `:missing_field` | A required field for the form is missing |
 | `:invalid_field_value` | A field value has an unexpected type |
+| `:invalid_cell_token` | A square is not a valid CELL coordinate |
+| `:invalid_epin_token` | A piece is not a valid EPIN identifier |
+| `:no_op_transformation` | A drop transforms its named piece into that same piece |
 
 ## Security
 
@@ -348,6 +361,8 @@ All inputs are rejected at the byte level before any processing occurs:
 - **No intermediate allocations**: The parser scans for operators, extracts slices, and validates them in place. No intermediate lists, atoms, or string copies are created beyond the final result map.
 
 ### Rejection guarantees
+
+The formatter applies the same checks to the components of a map, so it never produces a string that the parser would reject.
 
 Any input that is not a valid PMN string is rejected with an `{:error, reason}` tuple. The rejection path does not raise exceptions (no backtrace capture cost), does not allocate atoms (all error atoms are compile-time literals), and executes in bounded time proportional to at most 25 bytes.
 

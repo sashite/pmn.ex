@@ -159,7 +159,8 @@ defmodule Sashite.Pmn.Parser do
     with :ok <- validate_optional_epin(piece),
          {:ok, dst, actor} <- extract_dst_actor(rest),
          :ok <- validate_cell(dst),
-         :ok <- validate_optional_epin(actor) do
+         :ok <- validate_optional_epin(actor),
+         :ok <- validate_drop_mutation(piece, actor) do
       {:ok, %{form: :drop_quiet, piece: piece, destination: dst, actor: actor}}
     end
   end
@@ -173,7 +174,8 @@ defmodule Sashite.Pmn.Parser do
          {:ok, dst, actor, captured} <- extract_dst_actor_captured(rest),
          :ok <- validate_cell(dst),
          :ok <- validate_optional_epin(actor),
-         :ok <- validate_optional_epin(captured) do
+         :ok <- validate_optional_epin(captured),
+         :ok <- validate_drop_mutation(piece, actor) do
       {:ok,
        %{form: :drop_capture, piece: piece, destination: dst, actor: actor, captured: captured}}
     end
@@ -240,6 +242,14 @@ defmodule Sashite.Pmn.Parser do
 
   defp validate_optional_epin(nil), do: :ok
   defp validate_optional_epin(token), do: validate_epin(token)
+
+  # §7.4: a drop that names its piece and transforms it into that same
+  # piece carries a no-op transformation, which MUST be rejected. Other
+  # no-op transformations can only be detected against a Position.
+  defp validate_drop_mutation(piece, piece) when is_binary(piece),
+    do: {:error, :no_op_transformation}
+
+  defp validate_drop_mutation(_piece, _actor), do: :ok
 
   # ── Binary helpers ───────────────────────────────────────────────────
 

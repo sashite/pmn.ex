@@ -1,18 +1,19 @@
 defmodule Sashite.Pmn.MixProject do
   use Mix.Project
 
-  @version "1.2.0"
+  @version "1.3.0"
   @source_url "https://github.com/sashite/pmn.ex"
 
   def project do
     [
       app: :sashite_pmn,
       version: @version,
-      elixir: "~> 1.14",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       description: description(),
       package: package(),
       deps: deps(),
+      dialyzer: [plt_local_path: "priv/plts"],
 
       # Documentation
       name: "Sashite.Pmn",
@@ -20,21 +21,20 @@ defmodule Sashite.Pmn.MixProject do
       homepage_url: "https://sashite.dev/specs/pmn/",
       docs: [
         main: "readme",
-        extras: ["README.md", "LICENSE"]
+        source_ref: "v#{@version}",
+        extras: ["README.md", "CHANGELOG.md", "LICENSE"]
       ]
     ]
   end
 
   def application do
-    [
-      extra_applications: [:logger]
-    ]
+    []
   end
 
   defp deps do
     [
       {:sashite_cell, "~> 3.0"},
-      {:sashite_epin, "~> 1.2"},
+      {:sashite_epin, "~> 2.0"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false}
@@ -52,7 +52,7 @@ defmodule Sashite.Pmn.MixProject do
   defp package do
     [
       name: "sashite_pmn",
-      files: ~w(lib .formatter.exs mix.exs README.md LICENSE),
+      files: ~w(lib .formatter.exs mix.exs README.md CHANGELOG.md LICENSE),
       licenses: ["Apache-2.0"],
       links: %{
         "GitHub" => @source_url,

@@ -635,4 +635,82 @@ defmodule Sashite.Pmn.FormatTest do
       assert result == "L.b4=+L/p"
     end
   end
+
+  describe "format/1 invalid component errors" do
+    test "square is not a CELL coordinate" do
+      assert Sashite.Pmn.format(%{form: :move_quiet, source: "A1", destination: "e4"}) ==
+               {:error, :invalid_cell_token}
+
+      assert Sashite.Pmn.format(%{form: :static_capture, square: "e0"}) ==
+               {:error, :invalid_cell_token}
+
+      assert Sashite.Pmn.format(%{form: :drop_quiet, piece: "P", destination: "e4-e5"}) ==
+               {:error, :invalid_cell_token}
+    end
+
+    test "piece is not an EPIN identifier" do
+      assert Sashite.Pmn.format(%{
+               form: :move_quiet,
+               source: "e7",
+               destination: "e8",
+               actor: "QQ"
+             }) ==
+               {:error, :invalid_epin_token}
+
+      assert Sashite.Pmn.format(%{
+               form: :move_capture,
+               source: "d1",
+               destination: "f3",
+               captured: "n/"
+             }) ==
+               {:error, :invalid_epin_token}
+
+      assert Sashite.Pmn.format(%{form: :drop_quiet, piece: "", destination: "e5"}) ==
+               {:error, :invalid_epin_token}
+
+      assert Sashite.Pmn.format(%{form: :in_place_mutation, square: "e4", piece: "+"}) ==
+               {:error, :invalid_epin_token}
+    end
+
+    test "output would otherwise not parse back" do
+      move = %{form: :move_quiet, source: "e2", destination: "e4", actor: "Q=K"}
+
+      assert Sashite.Pmn.format(move) == {:error, :invalid_epin_token}
+    end
+  end
+
+  describe "format/1 no-op transformation errors" do
+    test "drop that transforms the named piece into itself" do
+      assert Sashite.Pmn.format(%{form: :drop_quiet, piece: "P", destination: "e5", actor: "P"}) ==
+               {:error, :no_op_transformation}
+
+      assert Sashite.Pmn.format(%{
+               form: :drop_capture,
+               piece: "+L",
+               destination: "b4",
+               actor: "+L",
+               captured: "p"
+             }) == {:error, :no_op_transformation}
+    end
+
+    test "drop that changes the named piece" do
+      assert Sashite.Pmn.format(%{form: :drop_quiet, piece: "P", destination: "e5", actor: "+P"}) ==
+               {:ok, "P*e5=+P"}
+    end
+
+    test "contextual drop with actor transformation" do
+      assert Sashite.Pmn.format(%{form: :drop_quiet, piece: nil, destination: "e5", actor: "P"}) ==
+               {:ok, "*e5=P"}
+    end
+  end
+
+  describe "format/1 round trip" do
+    test "every parsed move formats back to the same string" do
+      for string <- ~w(... e2-e4 e7-e8=Q d1+f3/n b7+a8=Q/r e1~g1 e5~f6=P/p +d4 +d4/p P*e5
+                       *e5 P*e5=+P L.b4 .b4 L.b4=+L/p e4=+P a1A-a1B iv256IV~iv256IV=+K^'/+K^') do
+        assert {:ok, move} = Sashite.Pmn.parse(string)
+        assert Sashite.Pmn.format(move) == {:ok, string}
+      end
+    end
+  end
 end
